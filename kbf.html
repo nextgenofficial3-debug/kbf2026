@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Programme Generator</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700;800&family=Crimson+Text:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #f5f0e8; --panel: #fffcf7; --border: #c9a96e;
+    --accent: #5c2d0a; --accent2: #8b4513;
+    --text: #1e0f00; --muted: #9e7b52;
+    --input-bg: #fffef9; --shadow: rgba(60,20,0,0.13);
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); font-family: 'Crimson Text', Georgia, serif; color: var(--text); min-height: 100vh; padding-bottom: 24px; }
+
+  /* TOP BAR */
+  .topbar { background: var(--accent); color: #fff8ef; padding: 16px 18px 12px; text-align: center; }
+  .topbar h1 { font-family: 'Playfair Display', serif; font-size: 1.2rem; font-weight: 700; letter-spacing: 0.04em; }
+  .topbar p { font-size: 0.78rem; opacity: 0.7; margin-top: 2px; font-style: italic; }
+
+  /* TABS */
+  .tabs { display: flex; background: #3d1a05; }
+  .tab-btn { flex: 1; padding: 11px 4px; background: none; border: none; border-bottom: 3px solid transparent; color: #c8a070; font-family: 'Playfair Display', serif; font-size: 0.82rem; letter-spacing: 0.04em; cursor: pointer; transition: all 0.2s; }
+  .tab-btn.active { color: #fff8ef; border-bottom: 3px solid var(--border); background: rgba(255,255,255,0.07); }
+
+  /* VIEWS */
+  .view { display: none; padding: 16px 14px; }
+  .view.active { display: block; }
+
+  /* SECTION LABEL */
+  .section-label { font-family: 'Playfair Display', serif; font-size: 0.68rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent2); padding: 8px 0 5px; border-bottom: 1px dashed var(--border); margin-bottom: 12px; margin-top: 20px; }
+  .section-label:first-of-type { margin-top: 0; }
+
+  /* FIELD */
+  .field-block { margin-bottom: 11px; }
+  .field-block label { display: block; font-size: 0.7rem; font-weight: 600; color: var(--muted); letter-spacing: 0.07em; text-transform: uppercase; margin-bottom: 4px; }
+  .field-block input { width: 100%; padding: 9px 12px; background: var(--input-bg); border: 1.5px solid #d4b896; border-radius: 7px; font-family: 'Crimson Text', serif; font-size: 1rem; color: var(--text); outline: none; transition: border-color 0.2s, box-shadow 0.2s; }
+  .field-block input:focus { border-color: var(--accent2); box-shadow: 0 0 0 3px rgba(139,69,19,0.1); }
+
+  /* ROW ITEMS */
+  .row-item { background: var(--panel); border: 1px solid #e2cba8; border-radius: 9px; padding: 9px 10px; margin-bottom: 8px; display: flex; align-items: center; gap: 6px; box-shadow: 0 1px 4px var(--shadow); }
+  .row-item input.lbl { flex: 1.1; min-width: 0; background: #fdf3e4; border: 1px solid #d8b98a; border-radius: 5px; padding: 7px 8px; font-family: 'Crimson Text', serif; font-size: 0.95rem; font-style: italic; font-weight: 600; color: var(--accent); outline: none; }
+  .row-item input.lbl:focus { border-color: var(--accent2); }
+  .colon { font-size: 1.15rem; font-weight: 700; color: var(--muted); flex-shrink: 0; user-select: none; }
+  .row-item input.val { flex: 1.3; min-width: 0; background: var(--input-bg); border: 1px solid #d4b896; border-radius: 5px; padding: 7px 8px; font-family: 'Crimson Text', serif; font-size: 0.95rem; color: var(--text); outline: none; }
+  .row-item input.val:focus { border-color: var(--accent2); }
+  .btn-del { background: none; border: none; color: #c07855; font-size: 1.05rem; cursor: pointer; padding: 3px 5px; border-radius: 5px; flex-shrink: 0; transition: background 0.15s; line-height: 1; }
+  .btn-del:hover { background: #fae4d8; }
+  .btn-add-row { width: 100%; padding: 9px; background: transparent; border: 1.5px dashed var(--border); border-radius: 8px; color: var(--accent2); font-family: 'Playfair Display', serif; font-size: 0.85rem; letter-spacing: 0.05em; cursor: pointer; transition: background 0.2s; margin-top: 3px; }
+  .btn-add-row:hover { background: #f5e8d5; }
+
+  /* BUTTONS */
+  .actions { display: flex; flex-direction: column; gap: 10px; margin-top: 22px; }
+  .btn-primary { padding: 13px; background: var(--accent); color: #fff8ef; border: none; border-radius: 8px; font-family: 'Playfair Display', serif; font-size: 1rem; letter-spacing: 0.05em; cursor: pointer; transition: background 0.2s; }
+  .btn-primary:hover { background: var(--accent2); }
+  .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .btn-secondary { padding: 11px; background: var(--panel); color: var(--accent); border: 1.5px solid var(--accent); border-radius: 8px; font-family: 'Playfair Display', serif; font-size: 0.88rem; letter-spacing: 0.04em; cursor: pointer; transition: background 0.2s, color 0.2s; }
+  .btn-secondary:hover { background: var(--accent); color: #fff8ef; }
+
+  /* PREVIEW */
+  #view-preview { padding: 14px 10px; }
+  .preview-hint { text-align: center; font-size: 0.76rem; color: var(--muted); font-style: italic; margin-bottom: 14px; }
+
+  /* PRINT MODE TOGGLE */
+  .mode-toggle { display: flex; gap: 8px; margin-bottom: 14px; }
+  .mode-btn { flex: 1; padding: 9px 6px; background: white; border: 1.5px solid #d4b896; border-radius: 8px; font-family: 'Crimson Text', serif; font-size: 0.9rem; color: var(--text); cursor: pointer; transition: all 0.2s; text-align: center; }
+  .mode-btn.active { border-color: var(--accent); background: #fdf0e0; color: var(--accent); font-weight: 700; }
+
+  /* THE CARD */
+  #card-output { background: white; border: 1px solid #bfa060; border-radius: 6px; padding: 22px 20px; max-width: 480px; margin: 0 auto; box-shadow: 0 4px 22px rgba(60,20,0,0.14); font-family: 'Crimson Text', Georgia, serif; }
+  .card-church-name { text-align: center; font-family: 'Playfair Display', serif; font-weight: 700; font-size: 1rem; line-height: 1.35; color: #120500; letter-spacing: 0.02em; }
+  .card-service { text-align: center; font-family: 'Playfair Display', serif; font-size: 0.82rem; color: #281000; margin-top: 3px; letter-spacing: 0.04em; }
+  .card-prog { text-align: center; font-family: 'Playfair Display', serif; font-size: 0.76rem; letter-spacing: 0.16em; text-transform: uppercase; color: #120500; margin: 6px 0 6px; }
+  .card-meta { display: flex; justify-content: space-between; font-size: 0.8rem; font-style: italic; color: #281000; margin-bottom: 10px; padding-bottom: 6px; border-bottom: 0.7px solid #ddd; }
+
+  /* CARD ROWS — left aligned with indent */
+  .card-rows { display: flex; flex-direction: column; gap: 4px; }
+
+  /* FILLED row: label left, colon, value */
+  .card-row {
+    display: flex; align-items: baseline; gap: 0;
+    font-size: 0.88rem; line-height: 1.5; color: #120500;
+    padding-left: 10px;
+  }
+  .cr-lbl { font-style: italic; font-weight: 600; white-space: nowrap; flex-shrink: 0; }
+  .cr-col { font-weight: 700; flex-shrink: 0; padding: 0 4px; }
+  .cr-val { font-weight: 500; }
+
+  /* BLANK row (label-only mode): colon truly centered */
+  .card-row-blank {
+    display: flex; align-items: baseline;
+    font-size: 0.88rem; line-height: 1.5; color: #120500;
+  }
+  .crb-lbl { font-style: italic; font-weight: 600; flex: 1; text-align: right; padding-right: 4px; }
+  .crb-col { font-weight: 700; flex-shrink: 0; }
+  .crb-space { flex: 1; }
+
+  .card-note { margin-top: 12px; padding-top: 8px; border-top: 0.8px solid #ccc; font-size: 0.8rem; font-style: italic; color: #281000; text-align: center; }
+
+  .export-msg { text-align: center; font-size: 0.82rem; color: var(--accent2); font-style: italic; margin-top: 10px; min-height: 18px; }
+
+  /* PRINT ORDER SECTION */
+  .print-section { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 18px 16px; margin: 20px 0 0; box-shadow: 0 2px 10px var(--shadow); }
+  .print-section-title { font-family: 'Playfair Display', serif; font-size: 0.9rem; font-weight: 700; color: var(--accent); letter-spacing: 0.04em; margin-bottom: 14px; text-align: center; }
+
+  /* QTY STEPPER */
+  .qty-stepper-wrap { margin-bottom: 14px; }
+  .qty-stepper-label { font-size: 0.72rem; font-weight: 600; color: var(--muted); letter-spacing: 0.07em; text-transform: uppercase; margin-bottom: 8px; }
+  .qty-stepper { display: flex; align-items: center; justify-content: center; gap: 0; background: white; border: 1.5px solid var(--border); border-radius: 10px; overflow: hidden; }
+  .qty-step-btn { width: 48px; height: 48px; border: none; background: #fdf5ea; color: var(--accent); font-size: 1.4rem; font-weight: 700; cursor: pointer; transition: background 0.15s; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
+  .qty-step-btn:hover { background: #f5e0c0; }
+  .qty-step-btn:disabled { color: #ccc; cursor: not-allowed; background: #fafafa; }
+  .qty-num { flex: 1; text-align: center; font-family: 'Playfair Display', serif; font-size: 1.5rem; font-weight: 700; color: var(--accent); border: none; outline: none; background: white; }
+  .qty-unit { font-size: 0.72rem; color: var(--muted); text-align: center; margin-top: 4px; }
+
+  /* TOTAL */
+  .total-box { background: #fdf0dd; border: 1.5px solid var(--border); border-radius: 9px; padding: 12px 14px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; }
+  .total-box .total-label { font-size: 0.8rem; color: var(--muted); font-family: 'Playfair Display', serif; letter-spacing: 0.04em; }
+  .total-box .total-amount { font-family: 'Playfair Display', serif; font-size: 1.3rem; font-weight: 800; color: var(--accent); }
+  .total-box .total-detail { font-size: 0.72rem; color: var(--muted); text-align: right; margin-top: 2px; }
+
+  /* WHATSAPP BTN */
+  .btn-whatsapp { width: 100%; padding: 13px; background: #25d366; color: white; border: none; border-radius: 9px; font-family: 'Playfair Display', serif; font-size: 1rem; letter-spacing: 0.04em; cursor: pointer; transition: background 0.2s; display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .btn-whatsapp:hover { background: #1ebe5a; }
+  .btn-whatsapp:disabled { background: #a8dfc0; cursor: not-allowed; }
+
+  /* FOOTER */
+  .site-footer { text-align: center; padding: 20px 16px 14px; font-size: 0.74rem; color: var(--muted); border-top: 1px dashed var(--border); margin-top: 28px; }
+  .site-footer a { color: var(--accent2); text-decoration: none; font-weight: 600; }
+  .site-footer a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <h1>✦ Programme Generator ✦</h1>
+  <p>Kazar Baptist Fellowship · Wino, Ukhrul</p>
+</div>
+
+<div class="tabs">
+  <button class="tab-btn active" onclick="switchTab('form')">✏️ Edit</button>
+  <button class="tab-btn" onclick="goPreview()">👁 Preview</button>
+</div>
+
+<!-- ══ FORM VIEW ══ -->
+<div class="view active" id="view-form">
+  <div class="section-label">Church Header</div>
+  <div class="field-block">
+    <label>Church Name</label>
+    <input type="text" id="churchName" value="KAZAR BAPTIST FELLOWSHIP, WINO, UKHRUL">
+  </div>
+  <div class="field-block">
+    <label>Service Title</label>
+    <input type="text" id="serviceTitle" value="SUNDAY MORNING WORSHIP SERVICE">
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+    <div class="field-block">
+      <label>Time</label>
+      <input type="text" id="timeVal" placeholder="e.g. 7:30 AM">
+    </div>
+    <div class="field-block">
+      <label>Date</label>
+      <input type="text" id="dateVal" placeholder="e.g. 04-06-23">
+    </div>
+  </div>
+
+  <div class="section-label">
+    Programme Rows &nbsp;<span style="font-size:0.63rem;font-style:italic;text-transform:none;letter-spacing:0">— edit label or value · blank = hidden</span>
+  </div>
+  <div id="rows-container"></div>
+  <button class="btn-add-row" onclick="addRow('','')">＋ Add Row</button>
+
+  <div class="section-label">Note (optional)</div>
+  <div class="field-block">
+    <input type="text" id="noteVal" placeholder="Leave blank to hide">
+  </div>
+
+  <div class="actions">
+    <button class="btn-primary" onclick="goPreview()">Generate Preview →</button>
+  </div>
+</div>
+
+<!-- ══ PREVIEW VIEW ══ -->
+<div class="view" id="view-preview">
+
+  <!-- Print mode toggle -->
+  <div class="mode-toggle">
+    <button class="mode-btn active" id="mode-full" onclick="setMode('full')">📋 Full Programme</button>
+    <button class="mode-btn" id="mode-label" onclick="setMode('label')">🖊 Label Only</button>
+  </div>
+
+  <p class="preview-hint" id="preview-hint">Only rows with label &amp; value filled will appear</p>
+
+  <div id="card-output"></div>
+
+  <p class="export-msg" id="export-msg"></p>
+
+  <div class="actions" style="margin-top:16px">
+    <div class="btn-row">
+      <button class="btn-secondary" onclick="exportPNG()">⬇ PNG</button>
+      <button class="btn-secondary" onclick="exportPDF()">⬇ PDF</button>
+    </div>
+    <button class="btn-secondary" onclick="switchTab('form')">← Back to Edit</button>
+  </div>
+
+  <!-- PRINT ORDER -->
+  <div class="print-section">
+    <div class="print-section-title">🖨️ Print Order via WhatsApp</div>
+
+    <div class="qty-stepper-wrap">
+      <div class="qty-stepper-label">Number of A4 Sheets &nbsp;·&nbsp; ₹3 per sheet</div>
+      <div class="qty-stepper">
+        <button class="qty-step-btn" id="btn-minus" onclick="changeQty(-1)" disabled>−</button>
+        <div class="qty-num" id="qty-display">1</div>
+        <button class="qty-step-btn" id="btn-plus" onclick="changeQty(1)">+</button>
+      </div>
+      <div class="qty-unit" id="qty-prog-count">= 2 programmes</div>
+    </div>
+
+    <div class="total-box">
+      <div>
+        <div class="total-label">Total</div>
+      </div>
+      <div style="text-align:right">
+        <div class="total-amount" id="total-price">₹3</div>
+        <div class="total-detail" id="total-detail">1 A4 · 2 programmes</div>
+      </div>
+    </div>
+
+    <button class="btn-whatsapp" id="wa-btn" onclick="sendWhatsApp()">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
+      Order via WhatsApp
+    </button>
+  </div>
+
+</div>
+
+<!-- FOOTER -->
+<footer class="site-footer">
+  Developed by <a href="https://www.instagram.com/itsnextgenfounder" target="_blank" rel="noopener">@itsnextgenfounder</a><br>
+  &copy; 2026 All rights reserved.
+</footer>
+
+<script>
+  const PRICE_PER_SHEET = 3;
+  let sheetQty = 1;
+  let printMode = 'full'; // 'full' or 'label'
+
+  const defaultRows = [
+    ['Thanme',             'Mr. ABC'],
+    ['Haokaphok Laa',      '381'],
+    ['Haokaphok Seiha',    'Miss ABC'],
+    ['Tithe & Offering',   'ABC'],
+    ['Lan Kachikat Laa',   '108'],
+    ['Lan Kachikat Seiha', 'ABC'],
+    ['Bible Pame',         'Mr. ABC'],
+    ['Hanphut Laa',        '355'],
+    ['Matuime',            'ABC'],
+    ['Khangachng Laa',     '308'],
+    ['Khangachng Seiha',   'ABC'],
+  ];
+
+  /* ── QTY STEPPER ── */
+  function changeQty(delta) {
+    sheetQty = Math.max(1, sheetQty + delta);
+    document.getElementById('qty-display').textContent = sheetQty;
+    document.getElementById('btn-minus').disabled = sheetQty <= 1;
+    const progs = sheetQty * 2;
+    document.getElementById('qty-prog-count').textContent = `= ${progs} programmes`;
+    const total = (sheetQty * PRICE_PER_SHEET).toFixed(2);
+    document.getElementById('total-price').textContent = `₹${total}`;
+    document.getElementById('total-detail').textContent = `${sheetQty} A4 · ${progs} programmes`;
+  }
+
+  /* ── PRINT MODE ── */
+  function setMode(mode) {
+    printMode = mode;
+    document.getElementById('mode-full').classList.toggle('active', mode === 'full');
+    document.getElementById('mode-label').classList.toggle('active', mode === 'label');
+    document.getElementById('preview-hint').textContent =
+      mode === 'full'
+        ? 'Only rows with label & value filled will appear'
+        : 'Label-only mode — values hidden, colon centered';
+    buildCard();
+  }
+
+  /* ── ADD ROW ── */
+  function addRow(lbl, val) {
+    const c = document.getElementById('rows-container');
+    const d = document.createElement('div');
+    d.className = 'row-item';
+    d.innerHTML = `
+      <input class="lbl" type="text" placeholder="Label" value="${lbl}">
+      <span class="colon">:</span>
+      <input class="val" type="text" placeholder="Value" value="${val}">
+      <button class="btn-del" onclick="this.parentElement.remove()">✕</button>
+    `;
+    c.appendChild(d);
+  }
+
+  /* ── TAB SWITCH ── */
+  function switchTab(tab) {
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('view-' + tab).classList.add('active');
+    document.querySelectorAll('.tab-btn')[tab === 'form' ? 0 : 1].classList.add('active');
+  }
+
+  /* ── GET DATA ── */
+  function getCardData() {
+    const g = id => document.getElementById(id).value.trim();
+    const churchName   = g('churchName');
+    const serviceTitle = g('serviceTitle');
+    const timeVal      = g('timeVal');
+    const dateVal      = g('dateVal');
+    const noteVal      = g('noteVal');
+    const rowEls = document.querySelectorAll('#rows-container .row-item');
+    const rows = [];
+    rowEls.forEach(el => {
+      const lbl = el.querySelector('.lbl').value.trim();
+      const val = el.querySelector('.val').value.trim();
+      // Full mode: only show if both filled
+      // Label mode: show if label is filled (value ignored)
+      if (printMode === 'full' && lbl && val) rows.push([lbl, val, false]);
+      else if (printMode === 'label' && lbl) rows.push([lbl, val, true]); // true = blank mode
+    });
+    return { churchName, serviceTitle, timeVal, dateVal, noteVal, rows };
+  }
+
+  /* ── BUILD CARD ── */
+  function buildCard() {
+    const { churchName, serviceTitle, timeVal, dateVal, noteVal, rows } = getCardData();
+
+    const metaHTML = (timeVal || dateVal) ? `
+      <div class="card-meta">
+        ${timeVal ? `<span>Time: ${timeVal}</span>` : '<span></span>'}
+        ${dateVal ? `<span>Date: ${dateVal}</span>` : ''}
+      </div>` : '';
+
+    const rowsHTML = rows.map(([l, v, isBlank]) => {
+      if (isBlank) {
+        // Label-only: colon centered between label and empty space
+        return `<div class="card-row-blank">
+          <span class="crb-lbl">${l}</span>
+          <span class="crb-col">&nbsp;:&nbsp;</span>
+          <span class="crb-space"></span>
+        </div>`;
+      } else {
+        return `<div class="card-row">
+          <span class="cr-lbl">${l}</span>
+          <span class="cr-col">&nbsp;:&nbsp;</span>
+          <span class="cr-val">${v}</span>
+        </div>`;
+      }
+    }).join('');
+
+    const noteHTML = noteVal ? `<div class="card-note"><strong>Note:</strong> ${noteVal}</div>` : '';
+
+    document.getElementById('card-output').innerHTML = `
+      <div class="card-church-name">${churchName}</div>
+      <div class="card-service">${serviceTitle}</div>
+      <div class="card-prog">Programme</div>
+      ${metaHTML}
+      <div class="card-rows">${rowsHTML}</div>
+      ${noteHTML}
+    `;
+  }
+
+  /* ── GO PREVIEW ── */
+  function goPreview() {
+    buildCard();
+    switchTab('preview');
+    document.getElementById('export-msg').textContent = '';
+  }
+
+  /* ── CAPTURE CARD AS CANVAS ── */
+  async function captureCard() {
+    return await html2canvas(document.getElementById('card-output'), {
+      scale: 3, backgroundColor: '#ffffff', useCORS: true, logging: false
+    });
+  }
+
+  /* ── EXPORT PNG ── */
+  async function exportPNG() {
+    const msg = document.getElementById('export-msg');
+    msg.textContent = 'Generating PNG…';
+    try {
+      const canvas = await captureCard();
+      const a = document.createElement('a');
+      a.download = 'programme.png';
+      a.href = canvas.toDataURL('image/png');
+      a.click();
+      msg.textContent = '✓ PNG saved!';
+    } catch(e) { msg.textContent = 'Export failed. Try again.'; }
+  }
+
+  /* ── EXPORT PDF ── */
+  async function exportPDF() {
+    const msg = document.getElementById('export-msg');
+    msg.textContent = 'Generating PDF…';
+    try {
+      const canvas = await captureCard();
+      const img = canvas.toDataURL('image/png');
+      const { jsPDF } = window.jspdf;
+      const mmW = 148;
+      const mmH = Math.round(canvas.height / canvas.width * mmW);
+      const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: [mmW, mmH] });
+      pdf.addImage(img, 'PNG', 0, 0, mmW, mmH);
+      pdf.save('programme.pdf');
+      msg.textContent = '✓ PDF saved!';
+    } catch(e) { msg.textContent = 'Export failed. Try again.'; }
+  }
+
+  /* ── SEND WHATSAPP WITH PNG ── */
+  async function sendWhatsApp() {
+    const msg = document.getElementById('export-msg');
+    const waBtn = document.getElementById('wa-btn');
+    waBtn.disabled = true;
+    waBtn.textContent = 'Preparing…';
+    msg.textContent = 'Capturing card as image…';
+
+    try {
+      // 1. Capture card as PNG blob
+      const canvas = await captureCard();
+      const dataUrl = canvas.toDataURL('image/png');
+
+      // 2. Convert to blob and trigger download so user has the PNG
+      const byteStr = atob(dataUrl.split(',')[1]);
+      const arr = new Uint8Array(byteStr.length);
+      for (let i = 0; i < byteStr.length; i++) arr[i] = byteStr.charCodeAt(i);
+      const blob = new Blob([arr], { type: 'image/png' });
+      const blobUrl = URL.createObjectURL(blob);
+
+      // Auto-download the PNG so user has it ready to attach
+      const dl = document.createElement('a');
+      dl.href = blobUrl;
+      dl.download = 'programme.png';
+      dl.click();
+
+      // 3. Build WhatsApp message with order details
+      const progs = sheetQty * 2;
+      const total = (sheetQty * PRICE_PER_SHEET).toFixed(2);
+      const mode  = printMode === 'full' ? 'Full Programme (with values)' : 'Label Only (blank for manual fill)';
+
+      const message =
+`✦ PRINT ORDER ✦
+
+*Programme attached as PNG image above.*
+
+📋 *Print Details:*
+Mode: ${mode}
+Sheets: ${sheetQty} A4 sheets
+Programmes: ${progs}
+Total: ₹${total} (₹3/sheet)
+
+Please print and confirm. Thank you!`;
+
+      // Replace with your WhatsApp number (country code + number, no + or spaces)
+      const phone = '918787665349';
+      const url = `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
+
+      msg.textContent = '✓ PNG saved! Opening WhatsApp… attach the PNG to your message.';
+
+      setTimeout(() => {
+        window.open(url, '_blank');
+        waBtn.disabled = false;
+        waBtn.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg> Order via WhatsApp`;
+      }, 800);
+
+    } catch(e) {
+      msg.textContent = 'Failed to capture. Try again.';
+      waBtn.disabled = false;
+      waBtn.textContent = 'Order via WhatsApp';
+    }
+  }
+
+  // Init
+  defaultRows.forEach(([l, v]) => addRow(l, v));
+  changeQty(0); // set initial total display
+</script>
+</body>
+</html>
